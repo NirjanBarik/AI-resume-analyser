@@ -49,8 +49,7 @@ export default function LandingPage({ setView, theme, toggleTheme }) {
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
               )}
             </button>
-            <button className="btn btn-ghost" onClick={() => setView("login")}>Log in</button>
-            <button className="btn btn-primary" onClick={() => setView("register")}>Sign up</button>
+            <button className="btn btn-primary" onClick={() => setView("app")}>Open Analyzer</button>
           </div>
         </div>
       </nav>
@@ -73,7 +72,7 @@ export default function LandingPage({ setView, theme, toggleTheme }) {
               </p>
               
               <div className="hero-actions">
-                <button className="btn btn-primary large" onClick={() => setView("register")}>
+                <button className="btn btn-primary large" onClick={() => setView("app")}>
                   Analyze My Resume
                 </button>
                 <div className="flex items-center gap-2 text-sm text-secondary">
@@ -199,7 +198,6 @@ export default function LandingPage({ setView, theme, toggleTheme }) {
                 </li>
               </ul>
               
-              <button className="btn btn-outline mt-8" onClick={() => setView("register")}>Try it now</button>
             </div>
             
             <div className="feature-img">

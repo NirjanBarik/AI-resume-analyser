@@ -1,8 +1,7 @@
 import re
-from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form
+from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 from pydantic import BaseModel
 from db import resumes_collection
-from routes.auth import get_current_user
 from datetime import datetime
 from pdfminer.high_level import extract_text
 import io
@@ -84,12 +83,50 @@ def analyze_resume_logic(resume_text: str, jd_text: str, user_id: str):
     # Contact email extraction
     email_match = re.search(r'[\w\.-]+@[\w\.-]+\.\w+', resume_text)
     email = email_match.group(0) if email_match else None
+    phone_match = re.search(r'(?:\+?\d{1,3}[\s-]?)?(?:\(?\d{3}\)?[\s.-]?)\d{3}[\s.-]?\d{4}', resume_text)
+    phone = phone_match.group(0).strip() if phone_match else None
     
     # ATS Formatting Heuristics
     ats_sections = ["experience", "education", "skills", "projects"]
     found_sections = [sec for sec in ats_sections if sec in resume_lower]
     has_contact = email is not None
     ats_score = int((len(found_sections) + (1 if has_contact else 0)) / (len(ats_sections) + 1) * 100)
+
+    formatting_checks = {
+        "contact_details": bool(email or phone),
+        "experience_section": "experience" in resume_lower,
+        "education_section": "education" in resume_lower,
+        "skills_section": "skill" in resume_lower,
+        "projects_section": "project" in resume_lower,
+    }
+
+    words = re.findall(r"\b[a-zA-Z][a-zA-Z'-]{2,}\b", resume_text)
+    word_count = len(words)
+    sentences = [s for s in re.split(r"[.!?]+", resume_text) if s.strip()]
+    avg_sentence_length = word_count / max(len(sentences), 1)
+    readability_score = max(0, min(100, int(100 - max(0, avg_sentence_length - 18) * 3)))
+
+    action_verbs = [
+        "achieved", "built", "created", "delivered", "designed", "developed",
+        "implemented", "improved", "increased", "launched", "led", "managed",
+        "optimized", "reduced", "resolved", "scaled", "streamlined"
+    ]
+    action_verbs_count = sum(len(re.findall(rf"\b{re.escape(v)}(?:ed|d|s)?\b", resume_lower)) for v in action_verbs)
+    impact_score = max(0, min(100, int(action_verbs_count / max(word_count / 100, 1) * 20)))
+
+    recommendations = []
+    if missing_skills:
+        recommendations.append(f"Prioritize adding evidence for: {', '.join(missing_skills[:5])}.")
+    if impact_score < 60:
+        recommendations.append("Use stronger action verbs and quantify accomplishments with measurable outcomes.")
+    if not formatting_checks["skills_section"]:
+        recommendations.append("Add a dedicated Skills section with role-specific keywords.")
+    if not formatting_checks["education_section"]:
+        recommendations.append("Add an Education section to improve ATS completeness.")
+    if exp_years == 0:
+        recommendations.append("Include a clear experience duration in your work history.")
+    if readability_score < 70:
+        recommendations.append("Shorten overly long sentences and use concise bullet points.")
     
     # Word Frequencies for Word Cloud
     resume_words = get_word_frequencies(resume_text)
@@ -111,13 +148,19 @@ def analyze_resume_logic(resume_text: str, jd_text: str, user_id: str):
         "soft_score": soft_score,
         "ats_score": ats_score,
         "experience_years": exp_years,
+        "readability_score": readability_score,
+        "impact_score": impact_score,
+        "action_verbs_count": action_verbs_count,
+        "word_count": word_count,
+        "formatting_checks": formatting_checks,
+        "recommendations": recommendations,
         "matched_skills": matched_skills,
         "missing_skills": missing_skills,
         "extra_skills": extra_skills,
         "recommended_courses": recommended_courses,
         "resume_word_cloud": resume_words,
         "jd_word_cloud": jd_words,
-        "contact": {"email": email},
+        "contact": {"email": email, "phone": phone},
         "created_at": datetime.utcnow()
     }
     
@@ -127,11 +170,11 @@ def analyze_resume_logic(resume_text: str, jd_text: str, user_id: str):
     return result
 
 @router.post("/text")
-def analyze_text(data: TextAnalyzeRequest, user=Depends(get_current_user)):
-    return analyze_resume_logic(data.resume_text, data.job_description, user["sub"])
+def analyze_text(data: TextAnalyzeRequest):
+    return analyze_resume_logic(data.resume_text, data.job_description, "anonymous")
 
 @router.post("/upload")
-def analyze_upload(job_description: str = Form(...), file: UploadFile = File(...), user=Depends(get_current_user)):
+def analyze_upload(job_description: str = Form(...), file: UploadFile = File(...)):
     if not file.filename.endswith(".pdf") and not file.filename.endswith(".txt"):
         raise HTTPException(status_code=400, detail="Only PDF and TXT files are supported")
         
@@ -144,12 +187,5 @@ def analyze_upload(job_description: str = Form(...), file: UploadFile = File(...
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error reading file: {str(e)}")
         
-    return analyze_resume_logic(resume_text, job_description, user["sub"])
+    return analyze_resume_logic(resume_text, job_description, "anonymous")
 
-@router.get("/history")
-def get_history(user=Depends(get_current_user)):
-    history = list(resumes_collection.find({"user_id": user["sub"]}).sort("created_at", -1).limit(20))
-    for h in history:
-        h["_id"] = str(h["_id"])
-        h["created_at"] = h["created_at"].isoformat()
-    return history
