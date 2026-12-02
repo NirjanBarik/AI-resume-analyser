@@ -150,6 +150,29 @@ export default function App() {
     localStorage.setItem("theme", next);
   };
 
+  const selectResumeFile = (file) => {
+    if (!file) return;
+    if (!/\.(pdf|txt)$/i.test(file.name)) {
+      setUploadFile(null);
+      if (fileRef.current) fileRef.current.value = "";
+      setError("Choose a PDF or TXT resume file.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setUploadFile(null);
+      if (fileRef.current) fileRef.current.value = "";
+      setError("Resume files must be 10 MB or smaller.");
+      return;
+    }
+    setError("");
+    setUploadFile(file);
+  };
+
+  const handleDrop = (event) => {
+    event.preventDefault();
+    selectResumeFile(event.dataTransfer.files[0]);
+  };
+
   const analyze = async () => {
     setError("");
     if (!jdText.trim()) return setError("Please enter a job description.");
@@ -185,55 +208,126 @@ export default function App() {
   }
 
   return (
-    <div style={{ minHeight: "100vh" }}>
-      <nav className="nav-header">
-        <div className="container flex items-center justify-between" style={{ height: "64px" }}>
-          <button className="nav-logo" onClick={() => setView("landing")} style={{ background: "none", border: 0, cursor: "pointer" }}>
-            <div className="nav-logo-icon">R</div>
-            ResumeAI
+    <div className="analyzer-page">
+      <nav className="nav-header analyzer-nav">
+        <div className="container analyzer-nav-inner">
+          <button className="analyzer-brand" onClick={() => setView("landing")} aria-label="ResumeAI home">
+            <span className="analyzer-brand-mark" aria-hidden="true">R</span>
+            <span>Resume<span>AI</span></span>
           </button>
-          <div className="flex gap-2">
-            <button className={`btn btn-ghost ${tab === "analyze" ? "active" : ""}`} onClick={() => setTab("analyze")}>Analyze</button>
-            <button className={`btn btn-ghost ${tab === "history" ? "active" : ""}`} onClick={() => setTab("history")}>History</button>
+          <div className="analyzer-nav-links" role="tablist" aria-label="Analyzer views">
+            <button className={`analyzer-nav-link ${tab === "analyze" ? "active" : ""}`} onClick={() => setTab("analyze")} role="tab" aria-selected={tab === "analyze"}>New analysis</button>
+            <button className={`analyzer-nav-link ${tab === "history" ? "active" : ""}`} onClick={() => setTab("history")} role="tab" aria-selected={tab === "history"}>History{history.length > 0 && <span className="history-count">{history.length}</span>}</button>
           </div>
-          <button className="theme-toggle" onClick={toggleTheme} aria-label="Toggle theme">{theme === "dark" ? "☀" : "☾"}</button>
+          <button className="theme-toggle" onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}>
+            {theme === "dark" ? "☀" : "☾"}
+          </button>
         </div>
       </nav>
 
-      <main className="container mt-8 animate-fade-in" style={{ maxWidth: "960px" }}>
+      <main className="container analyzer-shell animate-fade-in">
         {tab === "analyze" ? (
           <>
-            <div className="mb-8 text-center">
-              <h1 className="text-3xl">Resume Intelligence</h1>
-              <p className="text-secondary mt-2">Job matching, ATS readiness, content quality, and skill-gap analysis.</p>
+            <header className="analyzer-heading">
+              <div>
+                <div className="analyzer-eyebrow"><span className="eyebrow-dot" /> RESUME WORKSPACE</div>
+                <h1>Make your next move <span>count.</span></h1>
+                <p>See how your resume lines up with the role—and what to improve before you apply.</p>
+              </div>
+              <div className="analyzer-heading-note">
+                <span className="heading-note-icon">✦</span>
+                <span>ATS insights<br /><strong>in one clear report</strong></span>
+              </div>
+            </header>
+
+            <div className="analysis-steps" aria-label="Analysis steps">
+              <div className="analysis-step active"><span>01</span><strong>Job description</strong></div>
+              <div className="step-connector" />
+              <div className={`analysis-step ${jdText.trim() ? "active" : ""}`}><span>02</span><strong>Your resume</strong></div>
+              <div className="step-connector" />
+              <div className={`analysis-step ${result ? "active" : ""}`}><span>03</span><strong>Your insights</strong></div>
             </div>
-            <div className="grid grid-cols-2 mb-6">
-              <div className="card">
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-lg">Your Resume</h2>
-                  <div className="flex gap-2">
-                    <button className={`btn btn-ghost text-xs ${inputMode === "text" ? "active" : ""}`} onClick={() => setInputMode("text")}>Text</button>
-                    <button className={`btn btn-ghost text-xs ${inputMode === "file" ? "active" : ""}`} onClick={() => setInputMode("file")}>File</button>
+
+            <section className="input-card job-card">
+              <div className="input-card-heading">
+                <div className="input-title-wrap">
+                  <span className="input-step-number">1</span>
+                  <div>
+                    <h2>Start with the job description</h2>
+                    <p>We’ll identify the skills and qualifications the role is looking for.</p>
                   </div>
                 </div>
-                {inputMode === "text" ? (
-                  <textarea className="input-field" placeholder="Paste your resume..." value={resumeText} onChange={e => setResumeText(e.target.value)} />
-                ) : (
-                  <div onClick={() => fileRef.current.click()} className={`upload-zone ${uploadFile ? "has-file" : ""}`}>
-                    <span className="font-medium">{uploadFile ? uploadFile.name : "Select PDF or TXT file"}</span>
-                    <input ref={fileRef} type="file" accept=".pdf,.txt" hidden onChange={e => setUploadFile(e.target.files[0])} />
+                <span className="field-optional">REQUIRED</span>
+              </div>
+              <textarea
+                className="input-field analyzer-textarea"
+                placeholder={"Paste the full job description here...\n\nInclude the responsibilities, requirements, and qualifications for the most useful analysis."}
+                value={jdText}
+                onChange={e => setJdText(e.target.value)}
+                aria-label="Job description"
+              />
+              <div className="field-meta">
+                <span>Tip: include the complete listing for more accurate results.</span>
+                <span>{jdText.length.toLocaleString()} characters</span>
+              </div>
+            </section>
+
+            <section className="input-card resume-card">
+              <div className="input-card-heading">
+                <div className="input-title-wrap">
+                  <span className="input-step-number">2</span>
+                  <div>
+                    <h2>Add your resume</h2>
+                    <p>Paste your resume or upload a file. Your choice.</p>
                   </div>
-                )}
+                </div>
+                <div className="input-mode-switch" role="group" aria-label="Resume input method">
+                  <button className={inputMode === "text" ? "selected" : ""} onClick={() => setInputMode("text")}>Paste text</button>
+                  <button className={inputMode === "file" ? "selected" : ""} onClick={() => setInputMode("file")}>Upload file</button>
+                </div>
               </div>
-              <div className="card">
-                <h2 className="text-lg mb-4">Job Description</h2>
-                <textarea className="input-field" style={{ minHeight: "170px" }} placeholder="Paste the job description..." value={jdText} onChange={e => setJdText(e.target.value)} />
-              </div>
-            </div>
-            {error && <div className="mb-6 text-sm" style={{ color: "var(--danger)", textAlign: "center" }}>{error}</div>}
-            <div className="flex justify-center mb-12">
-              <button className="btn btn-primary" style={{ padding: "0.75rem 2.5rem" }} onClick={analyze} disabled={loading}>
-                {loading ? "Analyzing..." : "Run Complete Analysis"}
+              {inputMode === "text" ? (
+                <>
+                  <textarea
+                    className="input-field analyzer-textarea resume-textarea"
+                    placeholder={"Paste your resume here...\n\nInclude your experience, skills, education, and projects."}
+                    value={resumeText}
+                    onChange={e => setResumeText(e.target.value)}
+                    aria-label="Resume text"
+                  />
+                  <div className="field-meta"><span>Personal contact details are not needed for this analysis.</span><span>{resumeText.length.toLocaleString()} characters</span></div>
+                </>
+              ) : (
+                <div
+                  className={`resume-dropzone ${uploadFile ? "has-file" : ""}`}
+                  onDragOver={event => event.preventDefault()}
+                  onDrop={handleDrop}
+                >
+                  {uploadFile ? (
+                    <div className="selected-file">
+                      <span className="file-icon">✓</span>
+                      <div className="selected-file-info"><strong>{uploadFile.name}</strong><span>{(uploadFile.size / 1024).toFixed(0)} KB · Ready to analyze</span></div>
+                      <button className="remove-file" onClick={() => { setUploadFile(null); if (fileRef.current) fileRef.current.value = ""; }}>Remove</button>
+                    </div>
+                  ) : (
+                    <label className="dropzone-content" htmlFor="resume-file">
+                      <span className="upload-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V4m0 0L7 9m5-5 5 5" /><path d="M20 16.5v2A1.5 1.5 0 0 1 18.5 20h-13A1.5 1.5 0 0 1 4 18.5v-2" /></svg>
+                      </span>
+                      <strong>Drop your resume here, or <span>browse files</span></strong>
+                      <small>PDF or TXT · Up to 10 MB</small>
+                      <input ref={fileRef} id="resume-file" type="file" accept=".pdf,.txt,application/pdf,text/plain" className="visually-hidden" onChange={event => selectResumeFile(event.target.files[0])} />
+                    </label>
+                  )}
+                </div>
+              )}
+            </section>
+
+            {error && <div className="analyzer-error" role="alert">{error}</div>}
+            <div className="analysis-submit-row">
+              <div className="submit-note"><span className="privacy-dot" />Resume content is analyzed to create a tailored match report.</div>
+              <button className="analyze-submit" onClick={analyze} disabled={loading}>
+                {loading ? <><span className="button-spinner" />Analyzing your resume...</> : <>Generate my report <span aria-hidden="true">→</span></>}
               </button>
             </div>
             {result && <div className="pb-12"><ReportView result={result} /></div>}
@@ -245,8 +339,11 @@ export default function App() {
               <p className="text-secondary mt-2">Recent reports in this browser session.</p>
             </div>
             {history.length === 0 ? (
-              <div className="card text-center py-16">
-                <p className="text-secondary">No reports yet.</p>
+              <div className="history-empty">
+                <span className="empty-icon">✦</span>
+                <h2>No reports yet</h2>
+                <p>Your completed resume analyses will appear here.</p>
+                <button className="btn btn-primary mt-4" onClick={() => setTab("analyze")}>Start an analysis</button>
               </div>
             ) : history.map((item, index) => (
               <div key={index} className="card flex items-center gap-6 mb-4" style={{ flexWrap: "wrap" }}>
